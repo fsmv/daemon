@@ -95,14 +95,14 @@ func GenerateSelfSignedCertificate(hostname string, expiration time.Time, isCA b
 // Authority to get your new certificate signed.
 func GenerateCertificateRequest(hostname string) ([]byte, crypto.PrivateKey, error) {
 	template := &x509.CertificateRequest{
-		SignatureAlgorithm: x509.ECDSAWithSHA256,
+		SignatureAlgorithm: x509.ECDSAWithSHA384,
 	}
 	if ip := net.ParseIP(hostname); ip != nil {
 		template.IPAddresses = []net.IP{ip}
 	} else {
 		template.DNSNames = []string{hostname}
 	}
-	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	private, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, private, err
 	}

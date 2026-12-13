@@ -139,13 +139,13 @@ func handleConnection(publicConn net.Conn, serverAddress string, tlsCheck *tlsCh
 		io.Copy(publicConn, privateConn)
 		publicConn.Close()
 		privateConn.Close()
-		closedLog.Do(func() { log.Printf(closedMsg) })
+		closedLog.Do(func() { log.Print(closedMsg) })
 	}()
 	go func() {
 		io.Copy(privateConn, publicConn)
 		publicConn.Close()
 		privateConn.Close()
-		closedLog.Do(func() { log.Printf(closedMsg) })
+		closedLog.Do(func() { log.Print(closedMsg) })
 	}()
 	log.Printf("TCP Proxy Established; user: %v -> backend: %v. Appears to backend as %v ",
 		publicConn.RemoteAddr(), serverAddress, privateConn.LocalAddr())

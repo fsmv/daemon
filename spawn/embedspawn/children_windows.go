@@ -63,7 +63,7 @@ func (c *children) addProcToJobObject(proc *os.Process) error {
 	if !handleField.IsValid() {
 		return errors.New("Go has changed and we cannot get the windows child process handle anymore.")
 	}
-	childHandle := windows.Handle(handleField.Uint())
+	childHandle := windows.Handle(handleField.Pointer())
 	err := windows.AssignProcessToJobObject(
 		c.platform.jobObject,
 		childHandle)

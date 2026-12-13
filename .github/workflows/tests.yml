@@ -39,11 +39,12 @@ jobs:
       run: |
         function endtest () {
           if [ "$RUNNER_OS" = "Windows" ]; then
-            taskkill -im $1 -f -t
+            taskkill -im $1 -f -t || true
           else
-            killall $1
+            killall $1 || true
           fi
         }
+
         if [ "$RUNNER_OS" = "Windows" ]; then BIN=daemon.exe; else BIN=daemon; fi
         (go build -o $BIN -race -v ./ && (mkdir -p quicktest && mv $BIN quicktest/)) || exit 1
         cd quicktest
@@ -66,13 +67,13 @@ jobs:
       uses: actions/checkout@v6.0.2
       with:
         repository: 'letsencrypt/pebble'
-        ref: 'v2.7.0'
+        ref: 'v2.10.3'
         path: 'pebble'
 
     - name: Set up Go
       uses: actions/setup-go@v6.2.0
       with:
-        go-version-file: pebble/go.mod
+        go-version-file: daemon/go.mod
         cache-dependency-path: |
           daemon/go.sum
           pebble/go.sum
@@ -104,6 +105,8 @@ jobs:
           -https_port=5001 \
           -cert_challenge_webroot='' &
 
+        sleep 5
+
         echo "Checking that portal serves the certs"
         FIRST_ONE_SERVED_CERT=$(openssl s_client -connect one.example:5001 </dev/null 2>/dev/null | openssl x509 -inform pem -text)
         FIRST_TWO_SERVED_CERT=$(openssl s_client -connect two.example:5001 </dev/null 2>/dev/null | openssl x509 -inform pem -text)
@@ -116,6 +119,8 @@ jobs:
           -http_port=5002 \
           -https_port=5001 \
           -cert_challenge_webroot='' &
+
+        sleep 5
 
         echo "Checking that portal loaded the same certs"
         SECOND_ONE_SERVED_CERT=$(openssl s_client -connect one.example:5001 </dev/null 2>/dev/null | openssl x509 -inform pem -text)
@@ -142,6 +147,8 @@ jobs:
           -http_port=5002 \
           -https_port=5001 \
           -cert_challenge_webroot='' &
+
+        sleep 5
 
         echo "Checking that portal serves the certs"
         FIRST_ONE_SERVED_CERT=$(openssl s_client -connect one.example:5001 </dev/null 2>/dev/null | openssl x509 -inform pem -text)
@@ -186,6 +193,8 @@ jobs:
           -http_port=5002 \
           -https_port=5001 \
           -cert_challenge_webroot='' &
+
+        sleep 5
 
         echo "Checking that portal serves the certs"
         FIRST_ONE_SERVED_CERT=$(openssl s_client -connect one.example:5001 </dev/null 2>/dev/null | openssl x509 -inform pem -text)
@@ -237,13 +246,13 @@ jobs:
       uses: actions/checkout@v6.0.2
       with:
         repository: 'letsencrypt/pebble'
-        ref: 'v2.7.0'
+        ref: 'v2.10.3'
         path: 'pebble'
 
     - name: Set up Go
       uses: actions/setup-go@v6.2.0
       with:
-        go-version-file: pebble/go.mod
+        go-version-file: daemon/go.mod
         cache-dependency-path: |
           daemon/go.sum
           pebble/go.sum
@@ -271,8 +280,8 @@ jobs:
     - name: Test spawn & portal pipe file
       run: |
         export REQUESTS_CA_BUNDLE=./pebble/test/certs/pebble.minica.pem
-        sudo --preserve-env certbot certonly --standalone -d one.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
-        sudo --preserve-env certbot certonly --standalone -d two.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --standalone -d one.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --standalone -d two.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
 
         mkdir -p p/cert-challenge
 
@@ -306,8 +315,8 @@ jobs:
         diff <(echo "$FIRST_TWO_SERVED_CERT") <(echo "$FILE_CERT")
 
         echo "Renewing cert using portal webroot"
-        sudo --preserve-env certbot certonly --webroot -w ./p/cert-challenge -d one.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
-        sudo --preserve-env certbot certonly --webroot -w ./p/cert-challenge -d two.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --webroot -w ./p/cert-challenge -d one.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --webroot -w ./p/cert-challenge -d two.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
         sudo killall -SIGUSR1 {daemon,portal}
         sleep 1
 
@@ -338,8 +347,8 @@ jobs:
     - name: Test portal only plain file
       run: |
         export REQUESTS_CA_BUNDLE=./pebble/test/certs/pebble.minica.pem
-        sudo --preserve-env certbot certonly --standalone -d one.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
-        sudo --preserve-env certbot certonly --standalone -d two.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --standalone -d one.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --standalone -d two.example --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
 
         mkdir -p p/cert-challenge
 
@@ -363,8 +372,8 @@ jobs:
         diff <(echo "$FIRST_TWO_SERVED_CERT") <(echo "$FILE_CERT")
 
         echo "Renewing cert using portal webroot"
-        sudo --preserve-env certbot certonly --webroot -w ./p/cert-challenge -d one.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
-        sudo --preserve-env certbot certonly --webroot -w ./p/cert-challenge -d two.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --webroot -w ./p/cert-challenge -d one.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
+        sudo --preserve-env=REQUESTS_CA_BUNDLE certbot certonly --webroot -w ./p/cert-challenge -d two.example --force-renew --agree-tos --non-interactive --http-01-port 5002 --server https://127.0.0.1:14000/dir
         sudo cp /etc/letsencrypt/live/one.example/fullchain.pem p/one-cert.pem
         sudo cp /etc/letsencrypt/live/one.example/privkey.pem p/one-key.pem
         sudo cp /etc/letsencrypt/live/two.example/fullchain.pem p/two-cert.pem

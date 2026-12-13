@@ -64,12 +64,16 @@ func makeCertGenerator(state *stateManager, challenges *acmeChallenges) (*acmeCe
 	accountKey := state.ACMEAccount()
 	if accountKey == nil {
 		var err error
-		accountKey, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		accountKey, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 		if err != nil {
 			return nil, err
 		}
 		if err := state.SaveACMEAccount(accountKey); err != nil {
 			return nil, err
+		}
+	} else {
+		if pub, ok := accountKey.Public().(*ecdsa.PublicKey); ok && pub.Curve == elliptic.P256() {
+			log.Print("Warning: You're using a P-256 account key for ACME. You should delete your portal state file to generate a P-384 key. This will also reset your portal API token and you may have to change your CAA record in your DNS settings. The new CAA record will be printed on startup after you delete the state file and run portal.")
 		}
 	}
 	client := acmeClient(accountKey)

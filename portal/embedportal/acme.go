@@ -188,7 +188,7 @@ func obtainACMECert(domain string, client *acme.Client, account *acme.Account, c
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate certificate request: %w", err)
 	}
-	der, _, err := client.CreateOrderCert(ctx, order.FinalizeURL, csr, true)
+	der, _, err := client.CreateCertFromOrder(ctx, order, csr, true)
 	if err != nil {
 		return nil, fmt.Errorf("acme.CreateOrderCert error: %w", err)
 	}
