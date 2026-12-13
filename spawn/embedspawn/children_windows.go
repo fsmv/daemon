@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"reflect"
 	"syscall"
 	"time"
 	"unsafe"
@@ -59,12 +58,16 @@ func (p *platformSpecificChildrenInfo) Init(c *children) {
 }
 
 func (c *children) addProcToJobObject(proc *os.Process) error {
-	handleField := reflect.ValueOf(proc).Elem().FieldByName("handle")
-	if !handleField.IsValid() {
-		return errors.New("Go has changed and we cannot get the windows child process handle anymore.")
+	// AssignProcessToJobObject() requires both of these permissions.
+	// See: https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-assignprocesstojobobject
+	childHandle, err := windows.OpenProcess(
+		windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false,
+		uint32(proc.Pid))
+	if err != nil {
+		return fmt.Errorf("Failed to get handle of child process: %w", err)
 	}
-	childHandle := windows.Handle(handleField.Pointer())
-	err := windows.AssignProcessToJobObject(
+	defer windows.CloseHandle(childHandle)
+	err = windows.AssignProcessToJobObject(
 		c.platform.jobObject,
 		childHandle)
 	if err != nil {
