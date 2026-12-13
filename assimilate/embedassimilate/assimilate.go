@@ -72,11 +72,12 @@ func Run(ctx context.Context, flags *flag.FlagSet, args []string) {
 		wg.Add(1)
 		go func() {
 			err := client.AutoRegister(ctx, &gate.RegisterRequest{
-				Pattern:      registration.Pattern,
-				FixedPort:    uint16(registration.FixedPort),
-				Hostname:     registration.Hostname,
-				StripPattern: registration.StripPattern,
-				AllowHttp:    registration.AllowHttp,
+				Pattern:            registration.Pattern,
+				FixedPort:          uint16(registration.FixedPort),
+				Hostname:           registration.Hostname,
+				StripPattern:       registration.StripPattern,
+				AllowHttp:          registration.AllowHttp,
+				CertificateRequest: []byte{},
 			}, nil)
 			wg.Done()
 			if err != nil && !errors.Is(err, context.Cause(ctx)) {
