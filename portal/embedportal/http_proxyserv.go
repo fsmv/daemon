@@ -198,7 +198,7 @@ func (p *httpProxy) saveForwarder(clientAddr string, lease *portalpb.Lease,
 			// causes a redirect loop if the pattern has a trailing / because
 			// this will remove it and the DefaultServeMux will redirect no
 			// trailing slash to trailing slash.
-			if req.Out.URL.Path[0] != '/' {
+			if !strings.HasPrefix(req.Out.URL.Path, "/") {
 				req.Out.URL.Path = "/" + req.Out.URL.Path
 			}
 			// Before Rewrite() unparsable query parameters are removed because of
