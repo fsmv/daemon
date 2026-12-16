@@ -246,7 +246,11 @@ func (c *Client) Renew(ctx context.Context, lease *Lease) (*Lease, error) {
 	if err != nil {
 		return nil, err
 	}
-	return makeLease(newLease, lease.Certificate.PrivateKey)
+	var key crypto.PrivateKey
+	if lease.Certificate != nil {
+		key = lease.Certificate.PrivateKey
+	}
+	return makeLease(newLease, key)
 }
 
 func (c *Client) Unregister(ctx context.Context, lease *Lease) error {
