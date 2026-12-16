@@ -190,69 +190,73 @@ func (p *httpProxy) saveForwarder(clientAddr string, lease *portalpb.Lease,
 
 	proxy := &httputil.ReverseProxy{
 		Transport: transport,
-		Director: func(req *http.Request) {
+		Rewrite: func(req *httputil.ProxyRequest) {
 			// Copied from https://golang.org/src/net/http/httputil/reverseproxy.go?s=2588:2649#L80
-			req.URL.Scheme = backend.Scheme
-			req.URL.Host = backend.Host
+			req.Out.URL.Scheme = backend.Scheme
+			req.Out.URL.Host = backend.Host
 			// Can't use path.Join(., .) because it calls path.Clean which
 			// causes a redirect loop if the pattern has a trailing / because
 			// this will remove it and the DefaultServeMux will redirect no
 			// trailing slash to trailing slash.
-			if req.URL.Path[0] != '/' {
-				req.URL.Path = "/" + req.URL.Path
+			if req.Out.URL.Path[0] != '/' {
+				req.Out.URL.Path = "/" + req.Out.URL.Path
 			}
+			// Before Rewrite() unparsable query parameters are removed because of
+			// https://github.com/golang/go/issues/54663 which is a security issue in
+			// some cases in the event that the reverse proxy server parses the query
+			// strings and makes security decisions based on them.
+			//
+			// Portal doesn't parse query strings so don't break backends that need
+			// semicolons in their query strings.
+			req.Out.URL.RawQuery = req.In.URL.RawQuery
 
 			// For security, delete any Forwarded or X-Forwarded-* headers sent by the
 			// user. If we didn't remove them they might be able to affect certain
 			// backends since we don't always overwrite the value. For example change
 			// the paths generated on server side to scripts.
 			//
+			// The go standard library removes Forwarded,X-Forwarded-{For,Host,Proto}
+			// (for Rewrite() as of 1.20) but we want to remove everything with the
+			// X-Forwarded prefix. So just keep this code just in case.
+			//
 			// TODO: do we need to avoid removing X-Forwarded-For in the case that
 			// someone chains multiple portals together in a double reverse proxy?
 			// It's suppossed to make a list of all the r. proxies in the value and
 			// the go standard library does it.
-			for key, _ := range req.Header {
+			// Update: we can do this and it will make a list:
+			// 	r.Out.Header["X-Forwarded-For"] = r.In.Header["X-Forwarded-For"]
+			for key, _ := range req.Out.Header {
 				canonical := http.CanonicalHeaderKey(key)
 				if canonical == "Forwarded" ||
 					strings.HasPrefix(canonical, "X-Forwarded") {
-					delete(req.Header, key)
+					delete(req.Out.Header, key)
 				}
 			}
 
 			if request.StripPattern {
 				if pattern[len(pattern)-1] != '/' { // if the pattern doesn't end in / then it's exact match only
-					req.URL.Path = "/"
-					req.Header.Add("X-Forwarded-Prefix", pattern)
+					req.Out.URL.Path = "/"
+					req.Out.Header.Add("X-Forwarded-Prefix", pattern)
 				} else {
 					prefix := pattern[0 : len(pattern)-1]
-					req.URL.Path = strings.TrimPrefix(req.URL.Path, prefix)
-					if req.URL.Path == "" {
-						req.URL.Path = "/"
+					req.Out.URL.Path = strings.TrimPrefix(req.Out.URL.Path, prefix)
+					if req.Out.URL.Path == "" {
+						req.Out.URL.Path = "/"
 					}
-					req.Header.Add("X-Forwarded-Prefix", prefix)
+					req.Out.Header.Add("X-Forwarded-Prefix", prefix)
 				}
 			}
-			req.URL.Path = backend.Path + req.URL.Path
-			if backendQuery == "" || req.URL.RawQuery == "" {
-				req.URL.RawQuery = backendQuery + req.URL.RawQuery
+			req.Out.URL.Path = backend.Path + req.Out.URL.Path
+			if backendQuery == "" || req.Out.URL.RawQuery == "" {
+				req.Out.URL.RawQuery = backendQuery + req.Out.URL.RawQuery
 			} else {
-				req.URL.RawQuery = backendQuery + "&" + req.URL.RawQuery
+				req.Out.URL.RawQuery = backendQuery + "&" + req.Out.URL.RawQuery
 			}
-			if _, ok := req.Header["User-Agent"]; !ok {
-				// explicitly disable User-Agent if not set so it's not set to default value
-				req.Header.Set("User-Agent", "")
+			if _, port, err := net.SplitHostPort(req.In.RemoteAddr); err == nil {
+				req.Out.Header.Add("X-Forwarded-For-Port", port) // The client's port
 			}
-			// Note: httputil.ReverseProxy automatically adds X-Forwarded-For
-			// https://cs.opensource.google/go/go/+/master:src/net/http/httputil/reverseproxy.go;l=440;drc=2449bbb5e614954ce9e99c8a481ea2ee73d72d61
-			req.Header.Add("X-Forwarded-Host", req.Host) // This includes the port if non-standard
-			if req.TLS == nil {
-				req.Header.Add("X-Forwarded-Proto", "http")
-			} else {
-				req.Header.Add("X-Forwarded-Proto", "https")
-			}
-			if _, port, err := net.SplitHostPort(req.RemoteAddr); err == nil {
-				req.Header.Add("X-Forwarded-For-Port", port) // The client's port
-			}
+			// Sets X-Forwarded-{For,Host,Proto}
+			req.SetXForwarded()
 			// TODO: also do X-Forwarded-Port if portal is running on a non-standard
 			// port
 		},
